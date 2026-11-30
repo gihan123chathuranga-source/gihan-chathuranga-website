@@ -1,47 +1,102 @@
+
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getCategoryPosts } from "@/lib/wp";
-import PostCard from "@/components/PostCard";
+import { getPost, fmtDate } from "@/lib/wp";
 
 export const revalidate = 300;
 
-export default async function CategoryPage({
+type Props = {
+  params: Promise<{
+    slug: string;
+  }>;
+};
+
+// SEO Metadata
+export async function generateMetadata({
   params,
-}: {
-  params: Promise<{ category: string }>;
-}) {
-  const { category: slug } = await params;
+}: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const post = await getPost(slug);
 
-  const { category, posts } = await getCategoryPosts(slug);
+  if (!post) {
+    return {
+      title: "Article Not Found",
+    };
+  }
 
-  if (!category) {
+  const siteUrl = "https://www.gihanchathuranga.com";
+
+  return {
+    title: post.title,
+    description: post.excerpt,
+    alternates: {
+      canonical: `${siteUrl}/${post.slug}`,
+    },
+    openGraph: {
+      title: post.title,
+      description: post.excerpt,
+      type: "article",
+      url: `${siteUrl}/${post.slug}`,
+      publishedTime: post.date,
+      images: post.image ? [post.image] : [],
+    },
+  };
+}
+
+// Article Page
+export default async function ArticlePage({
+  params,
+}: Props) {
+  const { slug } = await params;
+
+  const post = await getPost(slug);
+
+  if (!post) {
     notFound();
   }
 
   return (
-    <section className="mx-auto max-w-7xl px-5 py-16 md:px-8">
-      <p className="text-sm font-medium uppercase tracking-[.2em] text-accent">
-        Browse Category
-      </p>
+    <main className="min-h-screen">
+      <article className="mx-auto max-w-4xl px-5 py-12 md:px-8 md:py-20">
 
-      <h1 className="mt-3 font-serif text-5xl tracking-tight md:text-7xl">
-        {category.name}
-      </h1>
-
-      <p className="mt-4 text-muted">
-        {category.count} published articles
-      </p>
-
-      {posts.length > 0 ? (
-        <div className="mt-12 grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
-          {posts.map((post) => (
-            <PostCard key={post.id} post={post} />
-          ))}
-        </div>
-      ) : (
-        <p className="mt-12 text-muted">
-          No published articles in this category yet.
+        {/* Category */}
+        <p className="text-sm font-semibold uppercase tracking-[.2em] text-accent">
+          {post.category}
         </p>
-      )}
-    </section>
+
+        {/* Title */}
+        <h1 className="mt-5 font-serif text-4xl font-bold leading-tight tracking-tight md:text-6xl">
+          {post.title}
+        </h1>
+
+        {/* Article Details */}
+        <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-muted">
+          <span>{fmtDate(post.date)}</span>
+          <span>·</span>
+          <span>{post.minutes} min read</span>
+        </div>
+
+        {/* Featured Image */}
+        {post.image && (
+          <div className="mt-10 overflow-hidden rounded-2xl">
+            <img
+              src={post.image}
+              alt={post.imageAlt}
+              className="h-auto w-full object-cover"
+              fetchPriority="high"
+            />
+          </div>
+        )}
+
+        {/* Article Content */}
+        <div
+          className="prose prose-lg mt-10 max-w-none dark:prose-invert"
+          dangerouslySetInnerHTML={{
+            __html: post.content,
+          }}
+        />
+
+      </article>
+    </main>
   );
 }
