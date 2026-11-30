@@ -1,50 +1,47 @@
-
 import { notFound } from "next/navigation";
-import { getPost, fmtDate } from "@/lib/wp";
+import { getCategoryPosts } from "@/lib/wp";
+import PostCard from "@/components/PostCard";
 
 export const revalidate = 300;
 
-export default async function ArticlePage({
+export default async function CategoryPage({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ category: string }>;
 }) {
-  const { slug } = await params;
+  const { category: slug } = await params;
 
-  const post = await getPost(slug);
+  const { category, posts } = await getCategoryPosts(slug);
 
-  if (!post) {
+  if (!category) {
     notFound();
   }
 
   return (
-    <article className="mx-auto max-w-4xl px-5 py-16 md:px-8">
-      <p className="text-sm font-medium uppercase tracking-widest text-accent">
-        {post.category}
+    <section className="mx-auto max-w-7xl px-5 py-16 md:px-8">
+      <p className="text-sm font-medium uppercase tracking-[.2em] text-accent">
+        Browse Category
       </p>
 
-      <h1 className="mt-4 font-serif text-4xl tracking-tight md:text-6xl">
-        {post.title}
+      <h1 className="mt-3 font-serif text-5xl tracking-tight md:text-7xl">
+        {category.name}
       </h1>
 
-      <div className="mt-6 text-sm text-muted">
-        {fmtDate(post.date)} · {post.minutes} min read
-      </div>
+      <p className="mt-4 text-muted">
+        {category.count} published articles
+      </p>
 
-      {post.image && (
-        <img
-          src={post.image}
-          alt={post.imageAlt}
-          className="mt-10 w-full rounded-xl object-cover"
-        />
+      {posts.length > 0 ? (
+        <div className="mt-12 grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+          {posts.map((post) => (
+            <PostCard key={post.id} post={post} />
+          ))}
+        </div>
+      ) : (
+        <p className="mt-12 text-muted">
+          No published articles in this category yet.
+        </p>
       )}
-
-      <div
-        className="prose prose-lg mt-10 max-w-none"
-        dangerouslySetInnerHTML={{
-          __html: post.content,
-        }}
-      />
-    </article>
+    </section>
   );
 }
