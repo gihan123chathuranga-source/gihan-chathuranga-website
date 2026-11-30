@@ -80,9 +80,10 @@ const normalize = (p: WpPost): Post => {
 
   const terms = p._embedded?.["wp:term"]?.flat() ?? [];
 
-  const cat =
-    terms.find((term) => term.taxonomy === "category") ??
-    terms[0];
+  // Get actual WordPress category
+  const cat = terms.find(
+    (term) => term.taxonomy === "category"
+  );
 
   const content = p.content?.rendered ?? "";
 
@@ -133,12 +134,13 @@ async function wpFetch<T>(
     }
 
     return (await response.json()) as T;
-  } catch {
+  } catch (error) {
+    console.error("WordPress API error:", error);
     return null;
   }
 }
 
-// Get posts
+// Get all posts
 export async function getPosts(
   perPage = 10,
   page = 1
@@ -163,6 +165,20 @@ export async function getPost(
   return data?.[0]
     ? normalize(data[0])
     : null;
+}
+
+// Get single post using category and post slug
+export async function getPostByCategory(
+  categorySlug: string,
+  postSlug: string
+): Promise<Post | null> {
+  const post = await getPost(postSlug);
+
+  if (!post || post.categorySlug !== categorySlug) {
+    return null;
+  }
+
+  return post;
 }
 
 // Get categories
@@ -220,7 +236,12 @@ export async function getCategoryPosts(
   return {
     category,
     posts: Array.isArray(data)
-      ? data.map(normalize)
+      ? data.map((post) => ({
+          ...normalize(post),
+          category: category.name,
+          categorySlug: category.slug,
+          categoryId: category.id,
+        }))
       : [],
   };
 }
