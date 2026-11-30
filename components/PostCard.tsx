@@ -4,12 +4,10 @@ import Image from "next/image";
 import { fmtDate, type Post } from "@/lib/wp";
 
 export default function PostCard({ post }: { post: Post }) {
-  const categorySlug = post.categorySlug;
-
   return (
     <article className="group">
       <Link
-        href={`/${categorySlug}/${post.slug}`}
+        href={`/${post.categorySlug}/${post.slug}`}
         className="block"
       >
         <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-line shadow-lift">
