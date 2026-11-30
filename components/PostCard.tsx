@@ -7,7 +7,7 @@ export default function PostCard({ post }: { post: Post }) {
   return (
     <article className="group">
       <Link
-        href={`/${post.categorySlug}/${post.slug}`}
+        href={`/${post.slug}`}
         className="block"
       >
         <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-line shadow-lift">
