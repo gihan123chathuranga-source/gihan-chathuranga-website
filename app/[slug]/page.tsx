@@ -1,6 +1,4 @@
 
-import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPost, fmtDate } from "@/lib/wp";
 
@@ -12,50 +10,37 @@ export default async function ArticlePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+
   const post = await getPost(slug);
 
-  if (!post) notFound();
+  if (!post) {
+    notFound();
+  }
 
   return (
-    <article className="mx-auto max-w-4xl px-5 py-14 md:px-8">
-      <Link
-        href="/blog"
-        className="text-sm text-accent hover:underline"
-      >
-        ← Back to all articles
-      </Link>
+    <article className="mx-auto max-w-4xl px-5 py-16 md:px-8">
+      <p className="text-sm font-medium uppercase tracking-widest text-accent">
+        {post.category}
+      </p>
 
-      <div className="mt-8">
-        <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-medium text-accent">
-          {post.category}
-        </span>
-      </div>
-
-      <h1 className="mt-5 font-serif text-4xl leading-tight tracking-tight md:text-6xl">
+      <h1 className="mt-4 font-serif text-4xl tracking-tight md:text-6xl">
         {post.title}
       </h1>
 
-      <p className="mt-6 text-sm text-muted">
-        <time dateTime={post.date}>{fmtDate(post.date)}</time>
-        {" · "}
-        {post.minutes} min read
-      </p>
+      <div className="mt-6 text-sm text-muted">
+        {fmtDate(post.date)} · {post.minutes} min read
+      </div>
 
       {post.image && (
-        <div className="relative mt-10 aspect-[16/9] overflow-hidden rounded-2xl bg-line">
-          <Image
-            src={post.image}
-            alt={post.imageAlt}
-            fill
-            priority
-            sizes="(min-width:1024px) 900px, 100vw"
-            className="object-cover"
-          />
-        </div>
+        <img
+          src={post.image}
+          alt={post.imageAlt}
+          className="mt-10 w-full rounded-xl object-cover"
+        />
       )}
 
       <div
-        className="prose prose-lg mt-12 max-w-none prose-headings:font-serif prose-a:text-accent prose-img:rounded-xl dark:prose-invert"
+        className="prose prose-lg mt-10 max-w-none"
         dangerouslySetInnerHTML={{
           __html: post.content,
         }}
@@ -63,4 +48,3 @@ export default async function ArticlePage({
     </article>
   );
 }
-
