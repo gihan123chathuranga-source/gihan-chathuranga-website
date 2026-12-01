@@ -18,7 +18,7 @@ Import this project repository into Vercel and add the environment variable:
 Deploy after saving the variable. The WordPress site remains the content backend.
 
 ## Before launch
-- Confirm category slugs in `components/Categories.tsx` match WordPress.
+- Category IDs and icons live in `lib/category-config.ts`; names, slugs and counts come live from WordPress.
 - Set your preferred contact email in `app/contact/page.tsx`.
 - If featured images use another host, add that hostname to `images.remotePatterns` in `next.config.ts`.
 - Check the public WordPress REST API at `/wp-json/wp/v2/posts`.

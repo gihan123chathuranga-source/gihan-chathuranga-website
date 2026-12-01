@@ -36,10 +36,13 @@ export default function PostCard({ post }: { post: Post }) {
           {post.excerpt}
         </p>
 
-        <p className="mt-4 border-t border-line pt-4 text-xs text-muted">
-          <time dateTime={post.date}>{fmtDate(post.date)}</time>
-          {" · "}
-          {post.minutes} min read
+        <p className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs text-muted">
+          <span>
+            <time dateTime={post.date}>{fmtDate(post.date)}</time>
+            {" · "}
+            {post.minutes} min read
+          </span>
+          <span className="font-medium text-ink transition-colors group-hover:text-accent">Read more</span>
         </p>
       </Link>
     </article>

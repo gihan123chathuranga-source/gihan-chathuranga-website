@@ -12,7 +12,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       <button className="rounded-full bg-accent px-6 py-3 text-sm font-medium text-white">Search</button>
     </form>
     {q && <><p className="mt-10 text-sm text-muted">{posts.length} result(s) for “{q}”</p>
-      <div className="mt-5 divide-y divide-line border-y border-line">{posts.map(p=><Link key={p.id} href={`/blog/${p.slug}`} className="block py-6 hover:text-accent"><p className="text-xs text-accent">{p.category} · {fmtDate(p.date)}</p><h2 className="mt-2 font-serif text-2xl">{p.title}</h2><p className="mt-2 text-sm text-muted">{p.excerpt}</p></Link>)}</div>
+      <div className="mt-5 divide-y divide-line border-y border-line">{posts.map(p=><Link key={p.id} href={`/${p.slug}`} className="block py-6 hover:text-accent"><p className="text-xs text-accent">{p.category} · {fmtDate(p.date)}</p><h2 className="mt-2 font-serif text-2xl">{p.title}</h2><p className="mt-2 text-sm text-muted">{p.excerpt}</p></Link>)}</div>
       {posts.length===0 && <p className="mt-8 text-muted">No matching articles. Try another keyword.</p>}</>}
   </section>;
 }

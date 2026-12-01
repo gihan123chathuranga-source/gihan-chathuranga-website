@@ -1,3 +1,4 @@
+import { CATEGORY_META, type IconKey } from "./category-config";
 
 const WP = (process.env.WP_URL || "https://cms.gihanchathuranga.com").replace(/\/$/, "");
 
@@ -21,6 +22,31 @@ export type Category = {
   name: string;
   slug: string;
   count: number;
+  description?: string;
+  parent?: number;
+};
+
+/** A category merged with presentation metadata, arranged as a tree. */
+export type CategoryNode = {
+  id: number;
+  name: string;
+  slug: string;
+  /** Published article count, or null when the API could not be reached. */
+  count: number | null;
+  description: string;
+  parent: number;
+  icon: IconKey;
+  note: string;
+  children: CategoryNode[];
+};
+
+export type CategoryPage = {
+  posts: Post[];
+  totalPages: number;
+  /** True when WordPress could not be reached or returned an error. */
+  error: boolean;
+  /** True when the requested page number is beyond the last page. */
+  outOfRange: boolean;
 };
 
 // WordPress API types
@@ -140,6 +166,32 @@ async function wpFetch<T>(
   }
 }
 
+// Fetch WordPress API and keep pagination headers
+type Paged<T> =
+  | { ok: true; data: T; totalPages: number }
+  | { ok: false; status: number };
+
+async function wpFetchPaged<T>(path: string, revalidate = 300): Promise<Paged<T>> {
+  try {
+    const response = await fetch(`${WP}/wp-json/wp/v2/${path}`, {
+      next: { revalidate },
+    });
+
+    if (!response.ok) {
+      return { ok: false, status: response.status };
+    }
+
+    return {
+      ok: true,
+      data: (await response.json()) as T,
+      totalPages: Number(response.headers.get("X-WP-TotalPages")) || 1,
+    };
+  } catch (error) {
+    console.error("WordPress API error:", error);
+    return { ok: false, status: 0 };
+  }
+}
+
 // Get all posts
 export async function getPosts(
   perPage = 10,
@@ -184,7 +236,7 @@ export async function getPostByCategory(
 // Get categories
 export async function getCategories(): Promise<Category[]> {
   const data = await wpFetch<Category[]>(
-    "categories?per_page=100&hide_empty=true",
+    "categories?per_page=100&hide_empty=false&_fields=id,name,slug,count,description,parent",
     3600
   );
 
@@ -244,6 +296,107 @@ export async function getCategoryPosts(
         }))
       : [],
   };
+}
+
+// Build the category tree (live WordPress data + presentation metadata)
+export async function getCategoryTree(): Promise<CategoryNode[]> {
+  const live = await getCategories();
+  const byId = new Map(live.map((c) => [c.id, c]));
+  const known = new Set(CATEGORY_META.map((m) => m.id));
+
+  const toNode = (
+    id: number,
+    fallback: { name: string; slug: string; parent: number; icon: IconKey; note: string }
+  ): CategoryNode => {
+    const c = byId.get(id);
+    return {
+      id,
+      name: c ? strip(c.name) : fallback.name,
+      slug: c?.slug ?? fallback.slug,
+      count: c ? c.count : null,
+      description: c ? strip(c.description ?? "") : "",
+      parent: c ? c.parent ?? 0 : fallback.parent,
+      icon: fallback.icon,
+      note: fallback.note,
+      children: [],
+    };
+  };
+
+  const nodes: CategoryNode[] = CATEGORY_META.map((m) =>
+    toNode(m.id, { ...m, parent: m.parent ?? 0 })
+  );
+
+  // Any other populated WordPress category is included automatically.
+  for (const c of live) {
+    if (known.has(c.id) || c.slug === "uncategorized" || c.count === 0) continue;
+    nodes.push(
+      toNode(c.id, { name: c.name, slug: c.slug, parent: c.parent ?? 0, icon: "folder", note: "" })
+    );
+  }
+
+  const byNodeId = new Map(nodes.map((n) => [n.id, n]));
+  const roots: CategoryNode[] = [];
+  for (const node of nodes) {
+    const parent = byNodeId.get(node.parent);
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+  }
+  return roots;
+}
+
+export const flattenCategories = (tree: CategoryNode[]): CategoryNode[] =>
+  tree.flatMap((n) => [n, ...flattenCategories(n.children)]);
+
+// Find one category (and its parent) by slug
+export async function getCategoryBySlug(
+  slug: string
+): Promise<{ category: CategoryNode; parent: CategoryNode | null } | null> {
+  const tree = await getCategoryTree();
+  const all = flattenCategories(tree);
+  const category = all.find((n) => n.slug === slug);
+  if (!category) return null;
+  return { category, parent: all.find((n) => n.id === category.parent) ?? null };
+}
+
+// One page of posts that belong directly to a category
+export async function getCategoryPostsPage(
+  category: Pick<CategoryNode, "id" | "name" | "slug">,
+  page = 1,
+  perPage = 12
+): Promise<CategoryPage> {
+  const res = await wpFetchPaged<WpPost[]>(
+    `posts?_embed&categories=${category.id}&per_page=${perPage}&page=${page}&status=publish&orderby=date&order=desc`
+  );
+
+  if (!res.ok) {
+    // WordPress answers 400 when the page number is past the last page.
+    return { posts: [], totalPages: 1, error: res.status !== 400, outOfRange: res.status === 400 };
+  }
+
+  const seen = new Set<number>();
+  const posts: Post[] = [];
+
+  for (const raw of Array.isArray(res.data) ? res.data : []) {
+    if (seen.has(raw.id)) continue;
+    seen.add(raw.id);
+
+    // WordPress includes child-category posts by default; keep only posts
+    // assigned directly to this category so parents and children never mix.
+    const ids = (raw._embedded?.["wp:term"] ?? [])
+      .flat()
+      .filter((t) => t.taxonomy === "category")
+      .map((t) => t.id);
+    if (ids.length > 0 && !ids.includes(category.id)) continue;
+
+    posts.push({
+      ...normalize(raw),
+      category: category.name,
+      categorySlug: category.slug,
+      categoryId: category.id,
+    });
+  }
+
+  return { posts, totalPages: res.totalPages, error: false, outOfRange: false };
 }
 
 // Search posts

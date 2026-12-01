@@ -1,34 +1,65 @@
 import Link from "next/link";
-import { Cpu, GraduationCap, Plane, Landmark, Brain, Lightbulb } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import CategoryIcon from "@/components/CategoryIcon";
+import type { CategoryNode } from "@/lib/wp";
 
-const cats = [
-  { name: "Technology", slug: "technology", Icon: Cpu, note: "Tools, code and the systems behind them" },
-  { name: "Education", slug: "education", Icon: GraduationCap, note: "How people learn and teach well" },
-  { name: "Aviation", slug: "aviation", Icon: Plane, note: "Flight, aircraft and the people who fly" },
-  { name: "History", slug: "history", Icon: Landmark, note: "Events and ideas that shaped today" },
-  { name: "Psychology", slug: "psychology", Icon: Brain, note: "Mind, behaviour and everyday choices" },
-  { name: "General Knowledge", slug: "general-knowledge", Icon: Lightbulb, note: "Curious facts worth remembering" },
-];
+const plural = (n: number) => `${n} ${n === 1 ? "article" : "articles"}`;
 
-export default function Categories({ counts }: { counts: Record<string, number> }) {
+export default function Categories({ categories }: { categories: CategoryNode[] }) {
   return (
-    <section id="categories" className="bg-navy py-24 text-[#EAF0FF]">
+    <section id="categories" className="border-y border-line bg-card py-20 md:py-24">
       <div className="mx-auto max-w-7xl px-5 md:px-8">
-        <h2 className="max-w-xl font-serif text-4xl tracking-tight md:text-5xl">Explore categories</h2>
-        <div className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
-          {cats.map(({ name, slug, Icon, note }) => (
-            <Link key={slug} href={`/category/${slug}`} className="group relative flex min-h-56 flex-col justify-between bg-navy p-8 transition-colors duration-500 hover:bg-[#10224A]">
-              <div className="grid h-12 w-12 place-items-center rounded-full border border-white/15 text-[#6E9BFF] transition duration-500 group-hover:scale-110 group-hover:bg-[#6E9BFF] group-hover:text-navy">
-                <Icon size={22} strokeWidth={1.5} />
-              </div>
-              <div>
-                <h3 className="font-serif text-3xl">{name}</h3>
-                <p className="mt-2 text-sm text-[#94A3C4]">{note}</p>
-                {counts[slug] ? <p className="mt-4 text-xs text-[#6E9BFF]">{counts[slug]} articles</p> : null}
-              </div>
-            </Link>
-          ))}
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium uppercase tracking-[.2em] text-accent">Browse by subject</p>
+            <h2 className="mt-3 max-w-xl font-serif text-4xl tracking-tight md:text-5xl">Explore Categories</h2>
+          </div>
+          <Link href="/blog" className="text-sm font-medium text-accent underline-offset-4 hover:underline">
+            View all articles
+          </Link>
         </div>
+
+        <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {categories.map((c) => (
+            <li
+              key={c.id}
+              className="group relative flex min-h-48 flex-col justify-between rounded-2xl border border-line bg-bg/60 p-6 transition duration-300 hover:-translate-y-1 hover:border-accent/40 hover:bg-card hover:shadow-lift"
+            >
+              <div className="flex items-start justify-between">
+                <div className="grid h-12 w-12 place-items-center rounded-full border border-line bg-card text-accent transition duration-300 group-hover:border-accent group-hover:bg-accent group-hover:text-white">
+                  <CategoryIcon name={c.icon} />
+                </div>
+                <ArrowUpRight size={18} aria-hidden="true" className="text-muted opacity-0 transition duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent group-hover:opacity-100" />
+              </div>
+
+              <div className="mt-8">
+                <h3 className="font-serif text-2xl leading-snug">
+                  <Link href={`/category/${c.slug}`} className="after:absolute after:inset-0 after:rounded-2xl">
+                    {c.name}
+                  </Link>
+                </h3>
+                {c.note && <p className="mt-1.5 text-sm text-muted">{c.note}</p>}
+                {c.count !== null && <p className="mt-3 text-xs font-medium text-accent">{plural(c.count)}</p>}
+
+                {c.children.length > 0 && (
+                  <ul className="relative z-10 mt-4 flex flex-wrap gap-2" aria-label={`${c.name} subcategories`}>
+                    {c.children.map((child) => (
+                      <li key={child.id}>
+                        <Link
+                          href={`/category/${child.slug}`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium transition hover:border-accent hover:text-accent"
+                        >
+                          {child.name}
+                          {child.count !== null && <span className="text-muted">{child.count}</span>}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

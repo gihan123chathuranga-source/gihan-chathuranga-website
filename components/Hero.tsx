@@ -27,7 +27,7 @@ export default function Hero({ posts }: { posts: Post[] }) {
       {/* Background Effect */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[38rem] bg-[radial-gradient(60%_60%_at_80%_20%,rgb(var(--accent)/.14),transparent)]" />
 
-      <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-16 md:px-8 lg:grid-cols-[1.1fr_.9fr] lg:pt-24">
+      <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 pb-16 pt-14 md:px-8 md:pb-20 lg:grid-cols-[1.1fr_.9fr] lg:gap-14 lg:pt-24">
 
         {/* Left Content */}
         <div>
@@ -40,7 +40,7 @@ export default function Hero({ posts }: { posts: Post[] }) {
             Possibilities.
           </h1>
 
-          <p className="mt-8 max-w-lg text-lg leading-relaxed text-muted">
+          <p className="mt-8 max-w-lg text-base leading-relaxed text-muted md:text-lg">
             Insights and discoveries across Technology,
             Education, Aviation, History and Psychology.
           </p>

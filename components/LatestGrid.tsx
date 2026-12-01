@@ -12,7 +12,7 @@ export default function LatestGrid({ posts }: { posts: Post[] }) {
       <div className="grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
         {posts.map((p, i) => (
           <article key={p.id} className={`group ${i % 3 === 1 ? "lg:mt-10" : ""}`}>
-            <Link href={`/blog/${p.slug}`} className="block">
+            <Link href={`/${p.slug}`} className="block">
               <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-line shadow-lift">
                 {p.image && <Image src={p.image} alt={p.imageAlt} fill sizes="(min-width:1024px) 33vw, 50vw" className="object-cover transition duration-700 group-hover:scale-105" />}
               </div>
