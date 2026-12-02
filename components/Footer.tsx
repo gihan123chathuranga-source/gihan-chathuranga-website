@@ -1,4 +1,6 @@
 
+import Link from "next/link";
+
 export default function Footer() {
   return (
     <footer className="mt-32 bg-navy text-[#EAF0FF]">
@@ -26,15 +28,14 @@ export default function Footer() {
             </a>
           </p>
 
-          <a
+          <Link
             href="/privacy-policy"
             className="text-[#94A3C4] transition-colors duration-200 hover:text-white hover:underline"
           >
             Privacy Policy
-          </a>
+          </Link>
 
         </div>
-
       </div>
     </footer>
   );
