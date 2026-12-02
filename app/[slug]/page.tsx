@@ -27,8 +27,8 @@ export async function generateMetadata({
   const siteUrl = "https://www.gihanchathuranga.com";
   const seo = post.seo;
 
-  const pageUrl =
-    seo?.canonical || `${siteUrl}/${post.slug}`;
+  // Always use the frontend URL for canonical and Open Graph URL
+  const pageUrl = `${siteUrl}/${post.slug}`;
 
   const seoTitle =
     seo?.title || post.title;
@@ -67,7 +67,7 @@ export async function generateMetadata({
       title: ogTitle,
       description: ogDescription,
       type: "article",
-      url: seo?.ogUrl || pageUrl,
+      url: pageUrl,
       publishedTime: post.date,
       images: ogImage ? [ogImage] : [],
     },
