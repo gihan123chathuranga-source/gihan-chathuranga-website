@@ -1,5 +1,6 @@
 
 import type { Metadata } from "next";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getPost, fmtDate } from "@/lib/wp";
 
@@ -30,33 +31,19 @@ export async function generateMetadata({
   // Always use the frontend URL for canonical and Open Graph URL
   const pageUrl = `${siteUrl}/${post.slug}`;
 
-  const seoTitle =
-    seo?.title || post.title;
+  const seoTitle = seo?.title || post.title;
+  const seoDescription = seo?.description || post.excerpt;
 
-  const seoDescription =
-    seo?.description || post.excerpt;
+  const ogTitle = seo?.ogTitle || seoTitle;
+  const ogDescription = seo?.ogDescription || seoDescription;
+  const ogImage = seo?.ogImage || post.image;
 
-  const ogTitle =
-    seo?.ogTitle || seoTitle;
-
-  const ogDescription =
-    seo?.ogDescription || seoDescription;
-
-  const ogImage =
-    seo?.ogImage || post.image;
-
-  const twitterTitle =
-    seo?.twitterTitle || seoTitle;
-
-  const twitterDescription =
-    seo?.twitterDescription || seoDescription;
-
-  const twitterImage =
-    seo?.twitterImage || ogImage;
+  const twitterTitle = seo?.twitterTitle || seoTitle;
+  const twitterDescription = seo?.twitterDescription || seoDescription;
+  const twitterImage = seo?.twitterImage || ogImage;
 
   return {
     title: seoTitle,
-
     description: seoDescription,
 
     alternates: {
@@ -73,9 +60,7 @@ export async function generateMetadata({
     },
 
     twitter: {
-      card: twitterImage
-        ? "summary_large_image"
-        : "summary",
+      card: twitterImage ? "summary_large_image" : "summary",
       title: twitterTitle,
       description: twitterDescription,
       images: twitterImage ? [twitterImage] : [],
@@ -118,12 +103,14 @@ export default async function ArticlePage({
 
         {/* Featured Image */}
         {post.image && (
-          <div className="mt-10 overflow-hidden rounded-2xl">
-            <img
+          <div className="relative mt-10 aspect-[16/9] w-full overflow-hidden rounded-2xl">
+            <Image
               src={post.image}
-              alt={post.imageAlt}
-              className="h-auto w-full object-cover"
-              fetchPriority="high"
+              alt={post.imageAlt || post.title}
+              fill
+              priority
+              sizes="(max-width: 768px) 100vw, 896px"
+              className="object-cover"
             />
           </div>
         )}
