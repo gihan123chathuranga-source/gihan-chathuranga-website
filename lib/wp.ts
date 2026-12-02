@@ -1,7 +1,9 @@
 
 import { CATEGORY_META, type IconKey } from "./category-config";
 
-const WP = (process.env.WP_URL || "https://cms.gihanchathuranga.com").replace(/\/$/, "");
+const WP = (
+  process.env.WP_URL || "https://cms.gihanchathuranga.com"
+).replace(/\/+$/, "");
 
 export type Post = {
   id: number;
@@ -114,7 +116,7 @@ type WpPost = {
   };
 };
 
-// Strip HTML tags
+// Strip HTML tags and decode common HTML entities
 const strip = (html = "") =>
   html
     .replace(/<[^>]*>/g, " ")
@@ -189,71 +191,166 @@ const normalize = (p: WpPost): Post => {
   };
 };
 
+// Build WordPress API URL
+const wpApiUrl = (path: string) => {
+  return `${WP}/wp-json/wp/v2/${path.replace(/^\/+/, "")}`;
+};
+
+// Log WordPress API errors
+function logWpError(
+  url: string,
+  status: number,
+  statusText: string,
+  message: string
+) {
+  console.error("[WordPress API Error]", {
+    url,
+    status,
+    statusText,
+    message: message.slice(0, 1000),
+  });
+}
+
 // Fetch WordPress API
 async function wpFetch<T>(
   path: string,
   revalidate = 300
 ): Promise<T | null> {
+  const url = wpApiUrl(path);
+
   try {
-    const response = await fetch(
-      `${WP}/wp-json/wp/v2/${path}`,
-      {
-        next: { revalidate },
-      }
-    );
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/json",
+      },
+      next: {
+        revalidate,
+      },
+    });
 
     if (!response.ok) {
+      const errorBody = await response.text();
+
+      logWpError(
+        url,
+        response.status,
+        response.statusText,
+        errorBody
+      );
+
       return null;
     }
 
     return (await response.json()) as T;
   } catch (error) {
-    console.error("WordPress API error:", error);
+    console.error("[WordPress API Connection Failed]", {
+      url,
+      error:
+        error instanceof Error
+          ? error.message
+          : String(error),
+    });
+
     return null;
   }
 }
 
 // Fetch WordPress API and keep pagination headers
 type Paged<T> =
-  | { ok: true; data: T; totalPages: number }
-  | { ok: false; status: number };
+  | {
+      ok: true;
+      data: T;
+      totalPages: number;
+    }
+  | {
+      ok: false;
+      status: number;
+    };
 
 async function wpFetchPaged<T>(
   path: string,
   revalidate = 300
 ): Promise<Paged<T>> {
+  const url = wpApiUrl(path);
+
   try {
-    const response = await fetch(`${WP}/wp-json/wp/v2/${path}`, {
-      next: { revalidate },
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/json",
+      },
+      next: {
+        revalidate,
+      },
     });
 
     if (!response.ok) {
-      return { ok: false, status: response.status };
+      const errorBody = await response.text();
+
+      logWpError(
+        url,
+        response.status,
+        response.statusText,
+        errorBody
+      );
+
+      return {
+        ok: false,
+        status: response.status,
+      };
     }
+
+    const data = (await response.json()) as T;
 
     return {
       ok: true,
-      data: (await response.json()) as T,
-      totalPages: Number(response.headers.get("X-WP-TotalPages")) || 1,
+      data,
+      totalPages:
+        Number(response.headers.get("X-WP-TotalPages")) || 1,
     };
   } catch (error) {
-    console.error("WordPress API error:", error);
-    return { ok: false, status: 0 };
+    console.error("[WordPress Paged API Connection Failed]", {
+      url,
+      error:
+        error instanceof Error
+          ? error.message
+          : String(error),
+    });
+
+    return {
+      ok: false,
+      status: 0,
+    };
   }
 }
 
-// Get all posts
+// Get all published posts
 export async function getPosts(
   perPage = 10,
   page = 1
 ): Promise<Post[]> {
-  const data = await wpFetch<WpPost[]>(
-    `posts?_embed&status=publish&per_page=${perPage}&page=${page}&orderby=date&order=desc`
+  const limit = Math.min(
+    100,
+    Math.max(1, Math.floor(perPage) || 10)
   );
 
-  return Array.isArray(data)
-    ? data.map(normalize)
-    : [];
+  const currentPage = Math.max(
+    1,
+    Math.floor(page) || 1
+  );
+
+  const data = await wpFetch<WpPost[]>(
+    `posts?_embed&status=publish&per_page=${limit}&page=${currentPage}&orderby=date&order=desc`
+  );
+
+  if (!Array.isArray(data)) {
+    console.error(
+      "[WordPress] Invalid posts response. Returning empty array."
+    );
+
+    return [];
+  }
+
+  return data.map(normalize);
 }
 
 // Get single post
@@ -264,9 +361,11 @@ export async function getPost(
     `posts?_embed&slug=${encodeURIComponent(slug)}&status=publish`
   );
 
-  return data?.[0]
-    ? normalize(data[0])
-    : null;
+  if (!Array.isArray(data) || !data[0]) {
+    return null;
+  }
+
+  return normalize(data[0]);
 }
 
 // Get single post using category and post slug
@@ -290,9 +389,15 @@ export async function getCategories(): Promise<Category[]> {
     3600
   );
 
-  return Array.isArray(data)
-    ? data
-    : [];
+  if (!Array.isArray(data)) {
+    console.error(
+      "[WordPress] Invalid categories response."
+    );
+
+    return [];
+  }
+
+  return data;
 }
 
 // Get category counts
@@ -322,7 +427,9 @@ export async function getCategoryPosts(
     3600
   );
 
-  const category = cats?.[0] ?? null;
+  const category = Array.isArray(cats)
+    ? cats[0] ?? null
+    : null;
 
   if (!category) {
     return {
@@ -331,8 +438,13 @@ export async function getCategoryPosts(
     };
   }
 
+  const currentPage = Math.max(
+    1,
+    Math.floor(page) || 1
+  );
+
   const data = await wpFetch<WpPost[]>(
-    `posts?_embed&categories=${category.id}&per_page=12&page=${page}&status=publish`
+    `posts?_embed&categories=${category.id}&per_page=12&page=${currentPage}&status=publish&orderby=date&order=desc`
   );
 
   return {
@@ -351,8 +463,14 @@ export async function getCategoryPosts(
 // Build the category tree
 export async function getCategoryTree(): Promise<CategoryNode[]> {
   const live = await getCategories();
-  const byId = new Map(live.map((c) => [c.id, c]));
-  const known = new Set(CATEGORY_META.map((m) => m.id));
+
+  const byId = new Map(
+    live.map((category) => [category.id, category])
+  );
+
+  const known = new Set(
+    CATEGORY_META.map((meta) => meta.id)
+  );
 
   const toNode = (
     id: number,
@@ -364,52 +482,87 @@ export async function getCategoryTree(): Promise<CategoryNode[]> {
       note: string;
     }
   ): CategoryNode => {
-    const c = byId.get(id);
+    const category = byId.get(id);
+
     return {
       id,
-      name: c ? strip(c.name) : fallback.name,
-      slug: c?.slug ?? fallback.slug,
-      count: c ? c.count : null,
-      description: c ? strip(c.description ?? "") : "",
-      parent: c ? c.parent ?? 0 : fallback.parent,
+      name: category
+        ? strip(category.name)
+        : fallback.name,
+
+      slug: category?.slug ?? fallback.slug,
+
+      count: category ? category.count : null,
+
+      description: category
+        ? strip(category.description ?? "")
+        : "",
+
+      parent: category
+        ? category.parent ?? 0
+        : fallback.parent,
+
       icon: fallback.icon,
       note: fallback.note,
       children: [],
     };
   };
 
-  const nodes: CategoryNode[] = CATEGORY_META.map((m) =>
-    toNode(m.id, { ...m, parent: m.parent ?? 0 })
+  const nodes: CategoryNode[] = CATEGORY_META.map(
+    (meta) =>
+      toNode(meta.id, {
+        ...meta,
+        parent: meta.parent ?? 0,
+      })
   );
 
-  for (const c of live) {
-    if (known.has(c.id) || c.slug === "uncategorized" || c.count === 0) continue;
+  for (const category of live) {
+    if (
+      known.has(category.id) ||
+      category.slug === "uncategorized" ||
+      category.count === 0
+    ) {
+      continue;
+    }
 
     nodes.push(
-      toNode(c.id, {
-        name: c.name,
-        slug: c.slug,
-        parent: c.parent ?? 0,
+      toNode(category.id, {
+        name: category.name,
+        slug: category.slug,
+        parent: category.parent ?? 0,
         icon: "folder",
         note: "",
       })
     );
   }
 
-  const byNodeId = new Map(nodes.map((n) => [n.id, n]));
+  const byNodeId = new Map(
+    nodes.map((node) => [node.id, node])
+  );
+
   const roots: CategoryNode[] = [];
 
   for (const node of nodes) {
     const parent = byNodeId.get(node.parent);
-    if (parent) parent.children.push(node);
-    else roots.push(node);
+
+    if (parent && parent.id !== node.id) {
+      parent.children.push(node);
+    } else {
+      roots.push(node);
+    }
   }
 
   return roots;
 }
 
-export const flattenCategories = (tree: CategoryNode[]): CategoryNode[] =>
-  tree.flatMap((n) => [n, ...flattenCategories(n.children)]);
+// Flatten category tree
+export const flattenCategories = (
+  tree: CategoryNode[]
+): CategoryNode[] =>
+  tree.flatMap((node) => [
+    node,
+    ...flattenCategories(node.children),
+  ]);
 
 // Find one category (and its parent) by slug
 export async function getCategoryBySlug(
@@ -419,14 +572,23 @@ export async function getCategoryBySlug(
   parent: CategoryNode | null;
 } | null> {
   const tree = await getCategoryTree();
-  const all = flattenCategories(tree);
-  const category = all.find((n) => n.slug === slug);
 
-  if (!category) return null;
+  const all = flattenCategories(tree);
+
+  const category = all.find(
+    (node) => node.slug === slug
+  );
+
+  if (!category) {
+    return null;
+  }
 
   return {
     category,
-    parent: all.find((n) => n.id === category.parent) ?? null,
+    parent:
+      all.find(
+        (node) => node.id === category.parent
+      ) ?? null,
   };
 }
 
@@ -436,8 +598,18 @@ export async function getCategoryPostsPage(
   page = 1,
   perPage = 12
 ): Promise<CategoryPage> {
+  const currentPage = Math.max(
+    1,
+    Math.floor(page) || 1
+  );
+
+  const limit = Math.min(
+    100,
+    Math.max(1, Math.floor(perPage) || 12)
+  );
+
   const res = await wpFetchPaged<WpPost[]>(
-    `posts?_embed&categories=${category.id}&per_page=${perPage}&page=${page}&status=publish&orderby=date&order=desc`
+    `posts?_embed&categories=${category.id}&per_page=${limit}&page=${currentPage}&status=publish&orderby=date&order=desc`
   );
 
   if (!res.ok) {
@@ -450,18 +622,35 @@ export async function getCategoryPostsPage(
   }
 
   const seen = new Set<number>();
+
   const posts: Post[] = [];
 
-  for (const raw of Array.isArray(res.data) ? res.data : []) {
-    if (seen.has(raw.id)) continue;
+  for (
+    const raw of Array.isArray(res.data)
+      ? res.data
+      : []
+  ) {
+    if (seen.has(raw.id)) {
+      continue;
+    }
+
     seen.add(raw.id);
 
-    const ids = (raw._embedded?.["wp:term"] ?? [])
+    const ids = (
+      raw._embedded?.["wp:term"] ?? []
+    )
       .flat()
-      .filter((t) => t.taxonomy === "category")
-      .map((t) => t.id);
+      .filter(
+        (term) => term.taxonomy === "category"
+      )
+      .map((term) => term.id);
 
-    if (ids.length > 0 && !ids.includes(category.id)) continue;
+    if (
+      ids.length > 0 &&
+      !ids.includes(category.id)
+    ) {
+      continue;
+    }
 
     posts.push({
       ...normalize(raw),
@@ -488,12 +677,14 @@ export async function searchPosts(
   }
 
   const data = await wpFetch<WpPost[]>(
-    `posts?_embed&search=${encodeURIComponent(query)}&per_page=30&status=publish`
+    `posts?_embed&search=${encodeURIComponent(query.trim())}&per_page=30&status=publish&orderby=date&order=desc`
   );
 
-  return Array.isArray(data)
-    ? data.map(normalize)
-    : [];
+  if (!Array.isArray(data)) {
+    return [];
+  }
+
+  return data.map(normalize);
 }
 
 // Format date
