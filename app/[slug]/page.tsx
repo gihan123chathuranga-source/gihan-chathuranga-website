@@ -11,7 +11,7 @@ type Props = {
   }>;
 };
 
-// SEO Metadata
+// SEO Metadata from WordPress Yoast SEO
 export async function generateMetadata({
   params,
 }: Props): Promise<Metadata> {
@@ -25,20 +25,60 @@ export async function generateMetadata({
   }
 
   const siteUrl = "https://www.gihanchathuranga.com";
+  const seo = post.seo;
+
+  const pageUrl =
+    seo?.canonical || `${siteUrl}/${post.slug}`;
+
+  const seoTitle =
+    seo?.title || post.title;
+
+  const seoDescription =
+    seo?.description || post.excerpt;
+
+  const ogTitle =
+    seo?.ogTitle || seoTitle;
+
+  const ogDescription =
+    seo?.ogDescription || seoDescription;
+
+  const ogImage =
+    seo?.ogImage || post.image;
+
+  const twitterTitle =
+    seo?.twitterTitle || seoTitle;
+
+  const twitterDescription =
+    seo?.twitterDescription || seoDescription;
+
+  const twitterImage =
+    seo?.twitterImage || ogImage;
 
   return {
-    title: post.title,
-    description: post.excerpt,
+    title: seoTitle,
+
+    description: seoDescription,
+
     alternates: {
-      canonical: `${siteUrl}/${post.slug}`,
+      canonical: pageUrl,
     },
+
     openGraph: {
-      title: post.title,
-      description: post.excerpt,
+      title: ogTitle,
+      description: ogDescription,
       type: "article",
-      url: `${siteUrl}/${post.slug}`,
+      url: seo?.ogUrl || pageUrl,
       publishedTime: post.date,
-      images: post.image ? [post.image] : [],
+      images: ogImage ? [ogImage] : [],
+    },
+
+    twitter: {
+      card: twitterImage
+        ? "summary_large_image"
+        : "summary",
+      title: twitterTitle,
+      description: twitterDescription,
+      images: twitterImage ? [twitterImage] : [],
     },
   };
 }
