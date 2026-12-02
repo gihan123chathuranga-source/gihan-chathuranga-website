@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import { Newsreader, Instrument_Sans } from "next/font/google";
 import "./globals.css";
+
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { getCategoryTree } from "@/lib/wp";
@@ -13,12 +14,14 @@ const serif = Newsreader({
   variable: "--font-serif",
   style: ["normal", "italic"],
   display: "swap",
+  preload: true,
 });
 
 const sans = Instrument_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
+  preload: true,
 });
 
 export const metadata: Metadata = {
@@ -61,7 +64,21 @@ export default async function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`,
+            __html: `
+              try {
+                var theme = localStorage.getItem("theme");
+
+                if (
+                  theme === "dark" ||
+                  (!theme &&
+                    window.matchMedia(
+                      "(prefers-color-scheme: dark)"
+                    ).matches)
+                ) {
+                  document.documentElement.classList.add("dark");
+                }
+              } catch (error) {}
+            `,
           }}
         />
       </head>
@@ -77,7 +94,7 @@ export default async function RootLayout({
           async
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3680095869095828"
           crossOrigin="anonymous"
-          strategy="afterInteractive"
+          strategy="lazyOnload"
         />
       </body>
     </html>
