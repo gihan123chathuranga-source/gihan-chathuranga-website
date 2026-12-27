@@ -126,8 +126,9 @@ export default function Nav({ categories = [] }: { categories?: NavCategory[] })
       </div>
 
       {open && (
-        <div className="border-t border-line px-5 py-3 sm:hidden"><GoogleTranslate /></div>
-        <nav className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-bg/95 px-5 pb-6 pt-2 shadow-lg backdrop-blur md:hidden" aria-label="Mobile">
+        <>
+          <div className="border-t border-line px-5 py-3 sm:hidden"><GoogleTranslate /></div>
+          <nav className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-bg/95 px-5 pb-6 pt-2 shadow-lg backdrop-blur md:hidden" aria-label="Mobile">
           {before.map((l) => (
             <Link key={l.href} href={l.href} onClick={closeAll} className="block border-b border-line py-4 font-serif text-2xl transition-colors hover:text-accent">{l.label}</Link>
           ))}
@@ -167,7 +168,8 @@ export default function Nav({ categories = [] }: { categories?: NavCategory[] })
           {after.map((l) => (
             <Link key={l.href} href={l.href} onClick={closeAll} className="block border-b border-line py-4 font-serif text-2xl transition-colors hover:text-accent">{l.label}</Link>
           ))}
-        </nav>
+          </nav>
+        </>
       )}
     </header>
   );
