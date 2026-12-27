@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Search, Menu, X, Moon, Sun, ChevronDown } from "lucide-react";
+import GoogleTranslate from "@/components/GoogleTranslate";
 
 export type NavCategory = {
   name: string;
@@ -113,6 +114,7 @@ export default function Nav({ categories = [] }: { categories?: NavCategory[] })
         </nav>
 
         <div className="flex items-center gap-1">
+          <div className="hidden sm:block"><GoogleTranslate /></div>
           <Link href="/search" aria-label="Search" className="grid h-10 w-10 place-items-center rounded-full text-muted transition hover:bg-line/60 hover:text-ink"><Search size={18} /></Link>
           <button onClick={toggleTheme} aria-label="Toggle dark mode" className="grid h-10 w-10 place-items-center rounded-full text-muted transition hover:bg-line/60 hover:text-ink">
             <Moon size={18} className="dark:hidden" /><Sun size={18} className="hidden dark:block" />
@@ -124,6 +126,7 @@ export default function Nav({ categories = [] }: { categories?: NavCategory[] })
       </div>
 
       {open && (
+        <div className="border-t border-line px-5 py-3 sm:hidden"><GoogleTranslate /></div>
         <nav className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-bg/95 px-5 pb-6 pt-2 shadow-lg backdrop-blur md:hidden" aria-label="Mobile">
           {before.map((l) => (
             <Link key={l.href} href={l.href} onClick={closeAll} className="block border-b border-line py-4 font-serif text-2xl transition-colors hover:text-accent">{l.label}</Link>
