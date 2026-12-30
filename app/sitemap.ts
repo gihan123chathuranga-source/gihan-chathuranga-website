@@ -1,7 +1,6 @@
-
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/category-config";
 
-const SITE_URL = "https://www.gihanchathuranga.com";
 const WP_URL = (
   process.env.WP_URL || "https://cms.gihanchathuranga.com"
 ).replace(/\/$/, "");
@@ -12,9 +11,17 @@ type WpPost = {
   modified?: string;
 };
 
-type WpCategory = {
-  slug: string;
-};
+type WpCategory = { slug: string };
+
+function parseModified(post: WpPost): Date | undefined {
+  const raw = post.modified_gmt || post.modified;
+  if (!raw) return undefined;
+  const normalized = raw.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(raw)
+    ? raw
+    : `${raw.replace(" ", "T")}Z`;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
 
 async function getAllPosts(): Promise<WpPost[]> {
   const allPosts: WpPost[] = [];
@@ -24,70 +31,59 @@ async function getAllPosts(): Promise<WpPost[]> {
   do {
     const response = await fetch(
       `${WP_URL}/wp-json/wp/v2/posts?status=publish&per_page=100&page=${page}&_fields=slug,modified_gmt,modified`,
-      { next: { revalidate: 3600 } }
+      { next: { revalidate: 3600, tags: ["wp-posts"] } }
     );
-
     if (!response.ok) {
       throw new Error(`WordPress posts API error: ${response.status}`);
     }
-
-    const posts: WpPost[] = await response.json();
-
-    allPosts.push(...posts);
-
-    totalPages =
-      Number(response.headers.get("X-WP-TotalPages")) || 1;
-
+    const posts = (await response.json()) as WpPost[];
+    allPosts.push(...posts.filter((post) => typeof post.slug === "string" && post.slug.length > 0));
+    totalPages = Number(response.headers.get("X-WP-TotalPages")) || 1;
     page++;
   } while (page <= totalPages);
 
-  return allPosts;
+  const unique = new Map<string, WpPost>();
+  for (const post of allPosts) unique.set(post.slug, post);
+  return [...unique.values()];
 }
 
 async function getCategories(): Promise<WpCategory[]> {
   const response = await fetch(
     `${WP_URL}/wp-json/wp/v2/categories?per_page=100&hide_empty=true&_fields=slug`,
-    { next: { revalidate: 3600 } }
+    { next: { revalidate: 3600, tags: ["wp-categories"] } }
   );
-
   if (!response.ok) {
     throw new Error(`WordPress categories API error: ${response.status}`);
   }
-
-  return response.json();
+  const categories = (await response.json()) as WpCategory[];
+  const unique = new Map<string, WpCategory>();
+  for (const category of categories) {
+    if (category.slug) unique.set(category.slug, category);
+  }
+  return [...unique.values()];
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [posts, categories] = await Promise.all([
-    getAllPosts(),
-    getCategories(),
-  ]);
-
-  const staticPages: MetadataRoute.Sitemap = [
+  const [posts, categories] = await Promise.all([getAllPosts(), getCategories()]);
+  const entries: MetadataRoute.Sitemap = [
     { url: SITE_URL, changeFrequency: "daily", priority: 1 },
     { url: `${SITE_URL}/blog`, changeFrequency: "daily", priority: 0.9 },
     { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE_URL}/contact`, changeFrequency: "monthly", priority: 0.5 },
+    ...posts.map((post) => ({
+      url: `${SITE_URL}/${post.slug}`,
+      lastModified: parseModified(post),
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    })),
+    ...categories.map((category) => ({
+      url: `${SITE_URL}/category/${category.slug}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.6,
+    })),
   ];
 
-  const postPages: MetadataRoute.Sitemap = posts.map((post) => ({
-    url: `${SITE_URL}/${post.slug}`,
-    lastModified: post.modified_gmt
-      ? new Date(`${post.modified_gmt.replace(" ", "T")}Z`)
-      : post.modified
-        ? new Date(post.modified)
-        : undefined,
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }));
-
-  const categoryPages: MetadataRoute.Sitemap = categories.map(
-    (category) => ({
-      url: `${SITE_URL}/category/${category.slug}`,
-      changeFrequency: "weekly",
-      priority: 0.6,
-    })
-  );
-
-  return [...staticPages, ...postPages, ...categoryPages];
+  const unique = new Map<string, MetadataRoute.Sitemap[number]>();
+  for (const entry of entries) unique.set(entry.url, entry);
+  return [...unique.values()];
 }
