@@ -41,4 +41,4 @@ export const CATEGORY_META: CategoryMeta[] = [
   { id: 8, name: "Sri Lankan Attractions", slug: "sri-lankan-attractions", icon: "travel", note: "Places worth visiting across the island" },
 ];
 
-export const SITE_URL = "https://www.gihanchathuranga.com";
+export const SITE_URL = "https://gihanchathuranga.com";
