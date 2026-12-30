@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
   const shouldRevalidateSitemap = payload.revalidate_sitemap !== false;
   if (shouldRevalidateSitemap) paths.add("/sitemap.xml");
   for (const category of Array.isArray(payload.categories) ? payload.categories : []) {
-    if (validSlug(category)) paths.add(`/category/${category}`);
+    if (isValidSlug(category)) paths.add(`/category/${category}`);
   }
 
   // Invalidate shared WordPress data and the concrete route variants.
