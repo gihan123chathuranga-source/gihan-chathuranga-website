@@ -85,7 +85,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Canonical URL does not match the configured website and article slug." }, { status: 400 });
   }
 
-  const paths = new Set<string>(["/", "/blog", `/${payload.slug}`, "/sitemap.xml"]);
+  const paths = new Set<string>(["/", "/blog", `/${payload.slug}`]);
+  const shouldRevalidateSitemap = payload.revalidate_sitemap !== false;
+  if (shouldRevalidateSitemap) paths.add("/sitemap.xml");
   for (const category of Array.isArray(payload.categories) ? payload.categories : []) {
     if (validSlug(category)) paths.add(`/category/${category}`);
   }
@@ -103,6 +105,6 @@ export async function POST(request: NextRequest) {
     delivery_id: payload.delivery_id ?? null,
     canonical_url: canonical.toString(),
     revalidated_paths: [...paths],
-    sitemap_revalidation_requested: true,
+    sitemap_revalidation_requested: shouldRevalidateSitemap,
   });
 }
