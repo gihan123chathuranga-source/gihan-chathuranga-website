@@ -42,6 +42,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid or expired webhook timestamp." }, { status: 401 });
   }
 
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (declaredLength > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: "Webhook body is too large." }, { status: 413 });
+  }
   const rawBody = await request.text();
   if (Buffer.byteLength(rawBody, "utf8") > MAX_BODY_BYTES) {
     return NextResponse.json({ error: "Webhook body is too large." }, { status: 413 });
@@ -66,7 +70,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid article slug." }, { status: 400 });
   }
 
-  const canonical = new URL(payload.canonical_url ?? "", SITE_URL);
+  let canonical: URL;
+  try {
+    canonical = new URL(payload.canonical_url ?? "");
+  } catch {
+    return NextResponse.json({ error: "Invalid canonical URL." }, { status: 400 });
+  }
   if (
     canonical.origin !== SITE_URL ||
     canonical.pathname.replace(/\/$/, "") !== `/${payload.slug}` ||
