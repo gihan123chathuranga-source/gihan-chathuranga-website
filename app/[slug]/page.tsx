@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getPost, fmtDate } from "@/lib/wp";
+import { SITE_URL } from "@/lib/category-config";
 
 export const revalidate = 300;
 
@@ -25,11 +26,10 @@ export async function generateMetadata({
     };
   }
 
-  const siteUrl = "https://www.gihanchathuranga.com";
   const seo = post.seo;
 
   // Always use the frontend URL for canonical and Open Graph URL
-  const pageUrl = `${siteUrl}/${post.slug}`;
+  const pageUrl = `${SITE_URL}/${post.slug}`;
 
   const seoTitle = seo?.title || post.title;
   const seoDescription = seo?.description || post.excerpt;
