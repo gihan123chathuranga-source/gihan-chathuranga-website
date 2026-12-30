@@ -48,18 +48,26 @@ async function getAllPosts(): Promise<WpPost[]> {
 }
 
 async function getCategories(): Promise<WpCategory[]> {
-  const response = await fetch(
-    `${WP_URL}/wp-json/wp/v2/categories?per_page=100&hide_empty=true&_fields=slug`,
-    { next: { revalidate: 3600, tags: ["wp-categories"] } }
-  );
-  if (!response.ok) {
-    throw new Error(`WordPress categories API error: ${response.status}`);
-  }
-  const categories = (await response.json()) as WpCategory[];
+  const allCategories: WpCategory[] = [];
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const response = await fetch(
+      `${WP_URL}/wp-json/wp/v2/categories?per_page=100&page=${page}&hide_empty=true&_fields=slug`,
+      { next: { revalidate: 3600, tags: ["wp-categories"] } }
+    );
+    if (!response.ok) {
+      throw new Error(`WordPress categories API error: ${response.status}`);
+    }
+    const categories = (await response.json()) as WpCategory[];
+    allCategories.push(...categories.filter((category) => typeof category.slug === "string" && category.slug.length > 0));
+    totalPages = Number(response.headers.get("X-WP-TotalPages")) || 1;
+    page++;
+  } while (page <= totalPages);
+
   const unique = new Map<string, WpCategory>();
-  for (const category of categories) {
-    if (category.slug) unique.set(category.slug, category);
-  }
+  for (const category of allCategories) unique.set(category.slug, category);
   return [...unique.values()];
 }
 
