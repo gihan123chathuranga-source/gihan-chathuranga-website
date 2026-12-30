@@ -192,13 +192,14 @@ const normalize = (p: WpPost): Post => {
 // Fetch WordPress API
 async function wpFetch<T>(
   path: string,
-  revalidate = 300
+  revalidate = 300,
+  tags: string[] = ["wp-posts"]
 ): Promise<T | null> {
   try {
     const response = await fetch(
       `${WP}/wp-json/wp/v2/${path}`,
       {
-        next: { revalidate },
+        next: { revalidate, tags },
       }
     );
 
@@ -220,11 +221,12 @@ type Paged<T> =
 
 async function wpFetchPaged<T>(
   path: string,
-  revalidate = 300
+  revalidate = 300,
+  tags: string[] = ["wp-posts"]
 ): Promise<Paged<T>> {
   try {
     const response = await fetch(`${WP}/wp-json/wp/v2/${path}`, {
-      next: { revalidate },
+      next: { revalidate, tags },
     });
 
     if (!response.ok) {
@@ -261,7 +263,9 @@ export async function getPost(
   slug: string
 ): Promise<Post | null> {
   const data = await wpFetch<WpPost[]>(
-    `posts?_embed&slug=${encodeURIComponent(slug)}&status=publish`
+    `posts?_embed&slug=${encodeURIComponent(slug)}&status=publish`,
+    300,
+    ["wp-posts", `wp-post:${slug}`]
   );
 
   return data?.[0]
@@ -287,7 +291,8 @@ export async function getPostByCategory(
 export async function getCategories(): Promise<Category[]> {
   const data = await wpFetch<Category[]>(
     "categories?per_page=100&hide_empty=false&_fields=id,name,slug,count,description,parent",
-    3600
+    3600,
+    ["wp-categories"]
   );
 
   return Array.isArray(data)
@@ -319,7 +324,8 @@ export async function getCategoryPosts(
 }> {
   const cats = await wpFetch<Category[]>(
     `categories?slug=${encodeURIComponent(slug)}`,
-    3600
+    3600,
+    ["wp-categories"]
   );
 
   const category = cats?.[0] ?? null;
