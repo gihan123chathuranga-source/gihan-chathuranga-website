@@ -1,6 +1,6 @@
 # Sitemap and Search Console automation
 
-This development change adds a Vercel Cron route that runs every six hours.
+This development change adds a Vercel Cron route that runs once per day (`0 0 * * *`), compatible with the Vercel Hobby plan.
 
 ## What it does
 
@@ -28,5 +28,5 @@ The OAuth user must have permission to manage the selected Search Console proper
 - Sitemap submission is a discovery/crawl hint, not an indexing guarantee.
 - This automation does not use the Google Indexing API.
 - URL Inspection can monitor indexing status separately; it is not a general-purpose request-indexing API.
-- The six-hour schedule becomes active only when this branch is deliberately deployed to a Vercel project that supports Cron Jobs and the required environment variables are configured.
+- The daily schedule becomes active only on a Production deployment to the connected Vercel project, after the required environment variables are configured. Preview deployments do not activate Vercel Cron Jobs.
 - Until deployment is separately authorized, this remains development code and makes no live requests to Google or the production website.
