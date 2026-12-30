@@ -1,7 +1,7 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { SITE_URL } from "@/lib/category-config";
+import { isValidSlug, safeEqual, signWebhook, validateCanonicalUrl } from "@/lib/revalidation-security.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,16 +18,6 @@ type PublishPayload = {
   categories?: string[];
   revalidate_sitemap?: boolean;
 };
-
-function safeEqual(left: string, right: string): boolean {
-  const a = Buffer.from(left);
-  const b = Buffer.from(right);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-function validSlug(value: unknown): value is string {
-  return typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(value) && value.length <= 180;
-}
 
 export async function POST(request: NextRequest) {
   const secret = process.env.NEXTJS_REVALIDATE_SECRET;
@@ -51,7 +41,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Webhook body is too large." }, { status: 413 });
   }
 
-  const expected = "sha256=" + createHmac("sha256", secret).update(timestamp + "." + rawBody).digest("hex");
+  const expected = signWebhook(secret, timestamp, rawBody);
   if (!safeEqual(signature, expected)) {
     return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
   }
@@ -66,22 +56,12 @@ export async function POST(request: NextRequest) {
   if (!["post.published", "post.updated", "post.test"].includes(payload.event ?? "")) {
     return NextResponse.json({ error: "Unsupported webhook event." }, { status: 400 });
   }
-  if (!validSlug(payload.slug)) {
+  if (!isValidSlug(payload.slug)) {
     return NextResponse.json({ error: "Invalid article slug." }, { status: 400 });
   }
 
-  let canonical: URL;
-  try {
-    canonical = new URL(payload.canonical_url ?? "");
-  } catch {
-    return NextResponse.json({ error: "Invalid canonical URL." }, { status: 400 });
-  }
-  if (
-    canonical.origin !== SITE_URL ||
-    canonical.pathname.replace(/\/$/, "") !== `/${payload.slug}` ||
-    canonical.search ||
-    canonical.hash
-  ) {
+  const canonical = validateCanonicalUrl(payload.canonical_url, SITE_URL, payload.slug);
+  if (!canonical) {
     return NextResponse.json({ error: "Canonical URL does not match the configured website and article slug." }, { status: 400 });
   }
 
