@@ -2,7 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getPostByCategory, fmtDate } from "@/lib/wp";
+import { getPost, fmtDate } from "@/lib/wp";
 
 export const revalidate = 300;
 
@@ -10,13 +10,12 @@ export default async function ArticlePage({
   params,
 }: {
   params: Promise<{
-    category: string;
     slug: string;
   }>;
 }) {
-  const { category, slug } = await params;
+  const { slug } = await params;
 
-  const post = await getPostByCategory(category, slug);
+  const post = await getPost(slug);
 
   if (!post) notFound();
 
