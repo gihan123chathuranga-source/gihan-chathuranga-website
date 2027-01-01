@@ -2,6 +2,9 @@
 import type { MetadataRoute } from "next";
 
 const SITE_URL = "https://www.gihanchathuranga.com";
+
+// Refresh sitemap data regularly so newly published WordPress posts appear promptly.
+export const revalidate = 300;
 const WP_URL = (
   process.env.WP_URL || "https://cms.gihanchathuranga.com"
 ).replace(/\/$/, "");
@@ -24,7 +27,7 @@ async function getAllPosts(): Promise<WpPost[]> {
   do {
     const response = await fetch(
       `${WP_URL}/wp-json/wp/v2/posts?status=publish&per_page=100&page=${page}&_fields=slug,modified_gmt,modified`,
-      { next: { revalidate: 3600 } }
+      { next: { revalidate: 300 } }
     );
 
     if (!response.ok) {
@@ -47,7 +50,7 @@ async function getAllPosts(): Promise<WpPost[]> {
 async function getCategories(): Promise<WpCategory[]> {
   const response = await fetch(
     `${WP_URL}/wp-json/wp/v2/categories?per_page=100&hide_empty=true&_fields=slug`,
-    { next: { revalidate: 3600 } }
+    { next: { revalidate: 300 } }
   );
 
   if (!response.ok) {
